@@ -29,20 +29,20 @@ function CompactDropdown({ label, options, value, onChange, testId }) {
 
   return (
     <div className="relative flex-1" ref={ref}>
-      <p className="text-[8px] uppercase tracking-[0.12em] text-[#8E8E93] font-bold mb-1" style={{ fontFamily: 'Manrope, sans-serif' }}>{label}</p>
+      <p className="text-[10px] uppercase tracking-[0.12em] text-[#8E8E93] font-bold mb-1.5" style={{ fontFamily: 'Manrope, sans-serif' }}>{label}</p>
       <button
         data-testid={testId}
         onClick={() => setOpen(!open)}
-        className="w-full flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F2F2F7] hover:bg-[#E5E5EA] transition-colors border border-black/[0.04]"
+        className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#F2F2F7] hover:bg-[#E5E5EA] transition-colors border border-black/[0.04]"
       >
-        <div className="flex items-center gap-1.5">
-          <Icon className="w-3 h-3" style={{ color: current.color }} strokeWidth={2} />
-          <span className="text-[10px] font-semibold text-[#1C1C1E]" style={{ fontFamily: 'Manrope, sans-serif' }}>{current.label}</span>
+        <div className="flex items-center gap-2">
+          <Icon className="w-4 h-4" style={{ color: current.color }} strokeWidth={2} />
+          <span className="text-xs font-semibold text-[#1C1C1E]" style={{ fontFamily: 'Manrope, sans-serif' }}>{current.label}</span>
         </div>
-        <ChevronDown className={`w-3 h-3 text-[#8E8E93] transition-transform ${open ? 'rotate-180' : ''}`} strokeWidth={2} />
+        <ChevronDown className={`w-3.5 h-3.5 text-[#8E8E93] transition-transform ${open ? 'rotate-180' : ''}`} strokeWidth={2} />
       </button>
       {open && (
-        <div className="absolute z-20 top-full left-0 right-0 mt-1 bg-white rounded-lg shadow-lg border border-black/[0.06] overflow-hidden" data-testid={`${testId}-menu`}>
+        <div className="absolute z-20 top-full left-0 right-0 mt-1 bg-white rounded-xl shadow-lg border border-black/[0.06] overflow-hidden" data-testid={`${testId}-menu`}>
           {options.map((opt) => {
             const OptIcon = opt.icon;
             const isActive = value === opt.id;
@@ -51,11 +51,11 @@ function CompactDropdown({ label, options, value, onChange, testId }) {
                 key={opt.id}
                 data-testid={`${testId}-option-${opt.id}`}
                 onClick={() => { onChange(opt.id); setOpen(false); }}
-                className={`w-full flex items-center gap-2 px-2.5 py-2 text-left hover:bg-[#F2F2F7] transition-colors ${isActive ? 'bg-[#F2F2F7]' : ''}`}
+                className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-left hover:bg-[#F2F2F7] transition-colors ${isActive ? 'bg-[#F2F2F7]' : ''}`}
               >
-                <OptIcon className="w-3 h-3" style={{ color: opt.color }} strokeWidth={2} />
-                <span className={`text-[10px] font-semibold ${isActive ? 'text-[#1C1C1E]' : 'text-[#8E8E93]'}`} style={{ fontFamily: 'Manrope, sans-serif' }}>{opt.label}</span>
-                {isActive && <div className="ml-auto w-1.5 h-1.5 rounded-full" style={{ background: opt.color }} />}
+                <OptIcon className="w-4 h-4" style={{ color: opt.color }} strokeWidth={2} />
+                <span className={`text-xs font-semibold ${isActive ? 'text-[#1C1C1E]' : 'text-[#8E8E93]'}`} style={{ fontFamily: 'Manrope, sans-serif' }}>{opt.label}</span>
+                {isActive && <div className="ml-auto w-2 h-2 rounded-full" style={{ background: opt.color }} />}
               </button>
             );
           })}
@@ -88,46 +88,46 @@ export default function ThermostatTile({ thermostat, onUpdate, compact }) {
 
   return (
     <div
-      className="bg-white rounded-2xl border border-black/[0.04] p-4 hover:-translate-y-[1px] hover:shadow-lg transition-all duration-300"
+      className="bg-white rounded-2xl border border-black/[0.04] p-5 hover:-translate-y-[1px] hover:shadow-lg transition-all duration-300"
       data-testid={`thermostat-card-${thermostat.id}`}
     >
       {/* Header */}
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: `${modeColor}15` }}>
-            <Thermometer className="w-4 h-4" style={{ color: modeColor }} strokeWidth={2} />
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: `${modeColor}15` }}>
+            <Thermometer className="w-5 h-5" style={{ color: modeColor }} strokeWidth={2} />
           </div>
           <div>
-            <h3 className="text-xs font-bold text-[#1C1C1E] leading-tight" style={{ fontFamily: 'Outfit, sans-serif' }}>{thermostat.name}</h3>
-            <p className="text-[8px] text-[#8E8E93]" style={{ fontFamily: 'Manrope, sans-serif' }}>{thermostat.model}</p>
+            <h3 className="text-sm font-bold text-[#1C1C1E] leading-tight" style={{ fontFamily: 'Outfit, sans-serif' }}>{thermostat.name}</h3>
+            <p className="text-[10px] text-[#8E8E93]" style={{ fontFamily: 'Manrope, sans-serif' }}>{thermostat.model}</p>
           </div>
         </div>
-        <div className="flex flex-col items-end gap-0.5">
-          <div className="flex items-center gap-1 text-[9px] text-[#8E8E93]" data-testid={`thermostat-battery-${thermostat.id}`}>
-            <Battery className="w-3 h-3" strokeWidth={2} />{thermostat.battery}%
+        <div className="flex flex-col items-end gap-1">
+          <div className="flex items-center gap-1.5 text-[11px] text-[#8E8E93] font-medium" data-testid={`thermostat-battery-${thermostat.id}`}>
+            <Battery className="w-4 h-4" strokeWidth={2} />{thermostat.battery}%
           </div>
-          <div className="flex items-center gap-0.5 text-[8px] text-[#8E8E93]" data-testid={`thermostat-lastseen-${thermostat.id}`}>
-            <Clock className="w-2.5 h-2.5" strokeWidth={2} />{lastSeen}
+          <div className="flex items-center gap-1 text-[10px] text-[#8E8E93]" data-testid={`thermostat-lastseen-${thermostat.id}`}>
+            <Clock className="w-3 h-3" strokeWidth={2} />{lastSeen}
           </div>
         </div>
       </div>
 
       {/* Temperature Display */}
-      <div className="text-center mb-3">
+      <div className="text-center mb-4">
         <div data-testid={`thermostat-temp-display-${thermostat.id}`}>
-          <span className="text-4xl font-bold tracking-tight" style={{ fontFamily: 'Outfit, sans-serif', color: isOff ? '#8E8E93' : modeColor }}>
+          <span className="text-5xl font-bold tracking-tight" style={{ fontFamily: 'Outfit, sans-serif', color: isOff ? '#8E8E93' : modeColor }}>
             {displayTemp}
           </span>
-          <span className="text-lg font-light text-[#8E8E93] ml-0.5" style={{ fontFamily: 'Outfit, sans-serif' }}>°C</span>
+          <span className="text-xl font-light text-[#8E8E93] ml-1" style={{ fontFamily: 'Outfit, sans-serif' }}>°C</span>
         </div>
-        <p className="text-[10px] text-[#8E8E93] mt-0.5 font-medium" style={{ fontFamily: 'Manrope, sans-serif' }}>
+        <p className="text-xs text-[#8E8E93] mt-1 font-medium" style={{ fontFamily: 'Manrope, sans-serif' }}>
           Target · Current: {thermostat.current_temp}°C
         </p>
       </div>
 
       {/* Slider */}
       {!isOff && (
-        <div className="px-1 mb-4" data-testid={`thermostat-slider-${thermostat.id}`}>
+        <div className="px-1 mb-5" data-testid={`thermostat-slider-${thermostat.id}`}>
           <Slider
             value={[displayTemp]}
             onValueChange={handleTempChange}
@@ -137,14 +137,14 @@ export default function ThermostatTile({ thermostat, onUpdate, compact }) {
             step={0.5}
             className="w-full slider-heating"
           />
-          <div className="flex justify-between mt-1 text-[9px] text-[#8E8E93] font-medium" style={{ fontFamily: 'Manrope, sans-serif' }}>
+          <div className="flex justify-between mt-1.5 text-[10px] text-[#8E8E93] font-medium" style={{ fontFamily: 'Manrope, sans-serif' }}>
             <span>15°</span><span>30°</span>
           </div>
         </div>
       )}
 
-      {/* Mode + Preset Dropdowns - side by side */}
-      <div className="flex gap-2" data-testid={`thermostat-controls-${thermostat.id}`}>
+      {/* Mode + Preset Dropdowns */}
+      <div className="flex gap-3" data-testid={`thermostat-controls-${thermostat.id}`}>
         <CompactDropdown
           label="Mode"
           options={MODES}

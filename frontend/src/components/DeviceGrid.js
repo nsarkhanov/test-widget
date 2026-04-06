@@ -16,7 +16,14 @@ export default function DeviceGrid({ room, onUpdateThermostat, logs, automations
   const noise = room.noise_sensor;
   const alerts = room.alerts?.filter(a => !a.acknowledged) || [];
 
-  const thermoGridCols = thermostats.length <= 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-2 sm:grid-cols-4';
+  // Thermostat grid: each tile fills equal width regardless of count
+  const thermoGridCols = {
+    1: 'grid-cols-1',
+    2: 'grid-cols-1 sm:grid-cols-2',
+    3: 'grid-cols-1 sm:grid-cols-3',
+    4: 'grid-cols-2 sm:grid-cols-4',
+  }[thermostats.length] || 'grid-cols-2 sm:grid-cols-4';
+
   const aqGridCols = aqSensors.length <= 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2';
 
   // Build left column (windows) and right column (water leak, noise, occupancy)
@@ -51,7 +58,7 @@ export default function DeviceGrid({ room, onUpdateThermostat, logs, automations
         {/* Air Quality Container — stretches to match thermostat height */}
         {aqSensors.length > 0 && (
           <div className="lg:col-span-1 bg-white/50 rounded-2xl border border-black/[0.03] p-3 flex flex-col" data-testid="air-quality-group">
-            <p className="text-[9px] uppercase tracking-[0.2em] text-[#8E8E93] font-bold mb-2 px-1" style={{ fontFamily: 'Manrope, sans-serif' }}>
+            <p className="text-[10px] uppercase tracking-[0.15em] text-[#8E8E93] font-bold mb-3 px-1" style={{ fontFamily: 'Manrope, sans-serif' }}>
               AIR QUALITY ({aqSensors.length})
             </p>
             <div className={`grid ${aqGridCols} gap-3 flex-1`}>
@@ -67,7 +74,7 @@ export default function DeviceGrid({ room, onUpdateThermostat, logs, automations
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Combined Sensors — 2-col grid: windows left, others right */}
         <div className="sm:col-span-2 bg-white/50 rounded-2xl border border-black/[0.03] p-3" data-testid="sensors-group">
-          <p className="text-[9px] uppercase tracking-[0.2em] text-[#8E8E93] font-bold mb-2 px-1" style={{ fontFamily: 'Manrope, sans-serif' }}>
+          <p className="text-[10px] uppercase tracking-[0.15em] text-[#8E8E93] font-bold mb-3 px-1" style={{ fontFamily: 'Manrope, sans-serif' }}>
             SENSORS ({windows.length + waterLeaks.length + occupancy.length + (noise ? 1 : 0)})
           </p>
           <div className="grid grid-cols-2 gap-2">
