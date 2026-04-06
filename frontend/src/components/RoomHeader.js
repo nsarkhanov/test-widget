@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Badge } from "@/components/ui/badge";
 import {
   Bell,
@@ -12,6 +12,10 @@ import {
 export default function RoomHeader({ room, onAcknowledgeAlert }) {
   const [expandAlerts, setExpandAlerts] = useState(false);
   const activeAlerts = room.alerts?.filter(a => !a.acknowledged) || [];
+
+  useEffect(() => {
+    if (activeAlerts.length === 0) setExpandAlerts(false);
+  }, [activeAlerts.length]);
 
   return (
     <div className="relative w-full overflow-hidden" data-testid="room-header">
