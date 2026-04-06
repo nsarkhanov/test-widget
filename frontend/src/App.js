@@ -81,9 +81,9 @@ function App() {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ background: '#F2F2F7' }}>
-        <div className="flex flex-col items-center gap-4" data-testid="loading-spinner">
-          <div className="w-10 h-10 border-3 border-black/10 border-t-black rounded-full animate-spin" />
-          <p className="text-sm text-[#8E8E93] font-medium" style={{ fontFamily: 'Manrope, sans-serif' }}>Loading room data...</p>
+        <div className="flex flex-col items-center gap-3" data-testid="loading-spinner">
+          <div className="w-8 h-8 border-2 border-black/10 border-t-black rounded-full animate-spin" />
+          <p className="text-xs text-[#8E8E93] font-medium" style={{ fontFamily: 'Manrope, sans-serif' }}>Loading...</p>
         </div>
       </div>
     );
@@ -93,11 +93,11 @@ function App() {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ background: '#F2F2F7' }}>
         <div className="text-center" data-testid="error-state">
-          <p className="text-lg font-semibold text-[#FF3B30]">{error || "Room not found"}</p>
+          <p className="text-sm font-semibold text-[#FF3B30]">{error || "Room not found"}</p>
           <button
             data-testid="retry-button"
             onClick={() => window.location.reload()}
-            className="mt-4 px-6 py-2 bg-black text-white rounded-full text-sm font-medium hover:bg-black/80 transition-colors"
+            className="mt-3 px-5 py-1.5 bg-black text-white rounded-full text-xs font-medium hover:bg-black/80 transition-colors"
           >
             Retry
           </button>

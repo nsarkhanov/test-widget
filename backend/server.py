@@ -30,7 +30,7 @@ class ThermostatUpdate(BaseModel):
 class AutomationToggle(BaseModel):
     enabled: bool
 
-# --- Mock Data Seeding ---
+# --- Mock Data ---
 
 ROOM_DATA = {
     "room_id": "room-6",
@@ -38,11 +38,22 @@ ROOM_DATA = {
     "floor": "2nd Floor",
     "building": "Main Building",
     "status": "online",
-    "occupancy": {
-        "status": "occupied",
-        "person_count": 2,
-        "last_motion": (datetime.now(timezone.utc) - timedelta(minutes=3)).isoformat()
-    },
+    "occupancy_sensors": [
+        {
+            "id": "occ-1",
+            "name": "Main Room",
+            "status": "occupied",
+            "person_count": 2,
+            "last_motion": (datetime.now(timezone.utc) - timedelta(minutes=3)).isoformat()
+        },
+        {
+            "id": "occ-2",
+            "name": "Bathroom",
+            "status": "empty",
+            "person_count": 0,
+            "last_motion": (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+        }
+    ],
     "booking": {
         "status": "checked_in",
         "guest_name": "Sarah Mitchell",
@@ -62,7 +73,7 @@ ROOM_DATA = {
         },
         {
             "id": "thermo-2",
-            "name": "Bathroom Thermostat",
+            "name": "Bathroom",
             "current_temp": 20.5,
             "target_temp": 22.0,
             "humidity": 62,
@@ -71,36 +82,50 @@ ROOM_DATA = {
             "battery": 93
         }
     ],
-    "air_quality": {
-        "overall": "good",
-        "temperature": 22.0,
-        "humidity": 54,
-        "co2": 420,
-        "co2_unit": "ppm",
-        "tvoc": 0.15,
-        "tvoc_unit": "mg/m3",
-        "pm25": 8,
-        "pm25_unit": "ug/m3",
-        "light": 340,
-        "light_unit": "lux",
-        "barometric_pressure": 1013.2,
-        "pressure_unit": "hPa",
-        "device": "Milesight AM308"
-    },
-    "windows": [
-        {"id": "win-1", "name": "Window A (North)", "status": "closed"},
-        {"id": "win-2", "name": "Window B (East)", "status": "half_open"},
-        {"id": "win-3", "name": "Window C (South)", "status": "closed"}
+    "air_quality_sensors": [
+        {
+            "id": "aq-1",
+            "name": "Main Sensor",
+            "device": "Milesight AM308",
+            "overall": "good",
+            "temperature": 22.0,
+            "humidity": 54,
+            "co2": 420,
+            "co2_unit": "ppm",
+            "tvoc": 0.15,
+            "tvoc_unit": "mg/m3",
+            "pm25": 8,
+            "pm25_unit": "ug/m3",
+            "light": 340,
+            "light_unit": "lux",
+            "barometric_pressure": 1013.2,
+            "pressure_unit": "hPa"
+        }
     ],
-    "water_leak": {
-        "status": "leak_detected",
-        "location": "Bathroom floor sensor",
-        "detected_at": (datetime.now(timezone.utc) - timedelta(minutes=12)).isoformat()
-    },
-    "sound": {
+    "windows": [
+        {"id": "win-1", "name": "Window A", "location": "North", "status": "closed"},
+        {"id": "win-2", "name": "Window B", "location": "East", "status": "half_open"},
+        {"id": "win-3", "name": "Window C", "location": "South", "status": "closed"}
+    ],
+    "water_leak_sensors": [
+        {
+            "id": "wl-1",
+            "name": "Bathroom Floor",
+            "status": "leak_detected",
+            "detected_at": (datetime.now(timezone.utc) - timedelta(minutes=12)).isoformat()
+        },
+        {
+            "id": "wl-2",
+            "name": "Kitchen Sink",
+            "status": "safe",
+            "detected_at": None
+        }
+    ],
+    "noise_sensor": {
+        "id": "noise-1",
         "level_db": 42,
         "status": "moderate",
-        "description": "Normal conversation level"
+        "description": "Normal conversation"
     },
     "alerts": [
         {
@@ -131,14 +156,14 @@ LOGS_DATA = [
     {"id": "log-6", "type": "info", "message": "Occupancy detected - 2 persons", "timestamp": (datetime.now(timezone.utc) - timedelta(hours=4, minutes=5)).isoformat()},
     {"id": "log-7", "type": "action", "message": "Auto-mode enabled for Main Thermostat", "timestamp": (datetime.now(timezone.utc) - timedelta(hours=5)).isoformat()},
     {"id": "log-8", "type": "info", "message": "Room cleaned and prepared", "timestamp": (datetime.now(timezone.utc) - timedelta(hours=6)).isoformat()},
-    {"id": "log-9", "type": "action", "message": "Target temperature set to 24°C", "timestamp": (datetime.now(timezone.utc) - timedelta(hours=6, minutes=10)).isoformat()},
+    {"id": "log-9", "type": "action", "message": "Target temperature set to 24C", "timestamp": (datetime.now(timezone.utc) - timedelta(hours=6, minutes=10)).isoformat()},
     {"id": "log-10", "type": "info", "message": "Daily air quality check passed", "timestamp": (datetime.now(timezone.utc) - timedelta(hours=8)).isoformat()},
 ]
 
 AUTOMATIONS_DATA = [
     {
         "id": "auto-1",
-        "name": "Window Open → Thermostat Off",
+        "name": "Window Open -> Thermostat Off",
         "description": "When any window opens, pause heating/cooling to save energy",
         "trigger": "Window sensor opens",
         "action": "Pause thermostat",
@@ -147,16 +172,16 @@ AUTOMATIONS_DATA = [
     },
     {
         "id": "auto-2",
-        "name": "Occupancy → Climate Adjust",
+        "name": "Occupancy -> Climate Adjust",
         "description": "Adjust temperature based on occupancy detection",
         "trigger": "Room becomes empty",
-        "action": "Set thermostat to eco mode (18°C)",
+        "action": "Set thermostat to eco mode (18C)",
         "enabled": True,
         "last_triggered": (datetime.now(timezone.utc) - timedelta(hours=6)).isoformat()
     },
     {
         "id": "auto-3",
-        "name": "High CO2 → Open Window",
+        "name": "High CO2 -> Open Window",
         "description": "Alert to open windows when CO2 exceeds 800ppm",
         "trigger": "CO2 > 800 ppm",
         "action": "Send alert notification",
@@ -168,7 +193,7 @@ AUTOMATIONS_DATA = [
         "name": "Night Mode",
         "description": "Reduce temperature and dim lights after 10 PM",
         "trigger": "Time is 22:00",
-        "action": "Set temp to 20°C, dim lights",
+        "action": "Set temp to 20C, dim lights",
         "enabled": False,
         "last_triggered": None
     },
@@ -185,20 +210,17 @@ AUTOMATIONS_DATA = [
 
 
 async def seed_room_data():
-    existing = await db.rooms.find_one({"room_id": "room-6"}, {"_id": 0})
-    if not existing:
-        await db.rooms.insert_one(ROOM_DATA.copy())
-        logger.info("Seeded room data for Room 6")
-    
-    existing_logs = await db.logs.count_documents({"id": {"$regex": "^log-"}})
-    if existing_logs == 0:
-        await db.logs.insert_many([l.copy() for l in LOGS_DATA])
-        logger.info("Seeded activity logs")
-    
-    existing_autos = await db.automations.count_documents({"id": {"$regex": "^auto-"}})
-    if existing_autos == 0:
-        await db.automations.insert_many([a.copy() for a in AUTOMATIONS_DATA])
-        logger.info("Seeded automations")
+    await db.rooms.delete_many({"room_id": "room-6"})
+    await db.rooms.insert_one(ROOM_DATA.copy())
+    logger.info("Seeded room data for Room 6")
+
+    await db.logs.delete_many({"id": {"$regex": "^log-"}})
+    await db.logs.insert_many([l.copy() for l in LOGS_DATA])
+    logger.info("Seeded activity logs")
+
+    await db.automations.delete_many({"id": {"$regex": "^auto-"}})
+    await db.automations.insert_many([a.copy() for a in AUTOMATIONS_DATA])
+    logger.info("Seeded automations")
 
 
 @app.on_event("startup")
@@ -226,32 +248,32 @@ async def update_thermostat(room_id: str, thermostat_id: str, update: Thermostat
     room = await db.rooms.find_one({"room_id": room_id}, {"_id": 0})
     if not room:
         raise HTTPException(status_code=404, detail="Room not found")
-    
-    update_fields = {}
+
     thermostat_index = None
     for i, t in enumerate(room.get("thermostats", [])):
         if t["id"] == thermostat_id:
             thermostat_index = i
             break
-    
+
     if thermostat_index is None:
         raise HTTPException(status_code=404, detail="Thermostat not found")
-    
+
+    update_fields = {}
     if update.target_temp is not None:
         update_fields[f"thermostats.{thermostat_index}.target_temp"] = update.target_temp
     if update.mode is not None:
         update_fields[f"thermostats.{thermostat_index}.mode"] = update.mode
     if update.auto_mode is not None:
         update_fields[f"thermostats.{thermostat_index}.auto_mode"] = update.auto_mode
-    
+
     if update_fields:
         await db.rooms.update_one({"room_id": room_id}, {"$set": update_fields})
-    
+
     updated_room = await db.rooms.find_one({"room_id": room_id}, {"_id": 0})
     for t in updated_room.get("thermostats", []):
         if t["id"] == thermostat_id:
             return t
-    
+
     raise HTTPException(status_code=500, detail="Update failed")
 
 
@@ -275,7 +297,6 @@ async def toggle_automation(room_id: str, automation_id: str, body: AutomationTo
     )
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Automation not found")
-    
     updated = await db.automations.find_one({"id": automation_id}, {"_id": 0})
     return updated
 
@@ -291,7 +312,6 @@ async def acknowledge_alert(room_id: str, alert_id: str):
     return {"status": "acknowledged"}
 
 
-# Include router
 app.include_router(api_router)
 
 app.add_middleware(

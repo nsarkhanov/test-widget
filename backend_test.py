@@ -75,7 +75,7 @@ class SmartRoomAPITester:
         
         if success:
             # Validate room data structure
-            required_fields = ['room_id', 'name', 'floor', 'thermostats', 'air_quality', 'windows', 'alerts']
+            required_fields = ['room_id', 'name', 'floor', 'thermostats', 'air_quality_sensors', 'windows', 'alerts']
             missing_fields = [field for field in required_fields if field not in response]
             if missing_fields:
                 print(f"⚠️  Warning: Missing fields in room data: {missing_fields}")
