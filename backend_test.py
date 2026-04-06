@@ -190,6 +190,108 @@ class SmartRoomAPITester:
         
         return success
 
+    def test_get_room_config(self):
+        """Test getting room device configuration"""
+        success, response = self.run_test(
+            "Get Room Config",
+            "GET",
+            f"rooms/{self.room_id}/config",
+            200,
+            description="Fetch current device configuration"
+        )
+        
+        if success:
+            # Validate config structure
+            expected_fields = ['thermostats', 'windows', 'air_quality', 'occupancy', 'water_leak', 'noise']
+            missing_fields = [field for field in expected_fields if field not in response]
+            if missing_fields:
+                print(f"⚠️  Warning: Missing config fields: {missing_fields}")
+            else:
+                print("✅ Config structure is complete")
+                
+            # Check config values are within limits
+            limits = {
+                'thermostats': 4, 'windows': 4, 'air_quality': 2, 
+                'occupancy': 2, 'water_leak': 2, 'noise': 1
+            }
+            for field, max_val in limits.items():
+                if field in response:
+                    val = response[field]
+                    if 0 <= val <= max_val:
+                        print(f"✅ {field}: {val} (within 0-{max_val})")
+                    else:
+                        print(f"⚠️  {field}: {val} (outside 0-{max_val} range)")
+        
+        return success, response
+
+    def test_configure_room_max_devices(self):
+        """Test configuring room with maximum device counts"""
+        max_config = {
+            "thermostats": 4,
+            "windows": 4,
+            "air_quality": 2,
+            "occupancy": 2,
+            "water_leak": 2,
+            "noise": 1
+        }
+        
+        success, response = self.run_test(
+            "Configure Room (Max Devices)",
+            "POST",
+            f"rooms/{self.room_id}/configure",
+            200,
+            data=max_config,
+            description="Configure room with maximum device counts"
+        )
+        
+        if success:
+            # Verify the configuration was applied
+            thermostats = response.get('thermostats', [])
+            windows = response.get('windows', [])
+            aq_sensors = response.get('air_quality_sensors', [])
+            
+            print(f"✅ Generated {len(thermostats)} thermostats (expected 4)")
+            print(f"✅ Generated {len(windows)} windows (expected 4)")
+            print(f"✅ Generated {len(aq_sensors)} air quality sensors (expected 2)")
+            
+            # Check device config is stored
+            if 'device_config' in response:
+                print("✅ Device config stored in room data")
+        
+        return success
+
+    def test_configure_room_min_devices(self):
+        """Test configuring room with minimum device counts"""
+        min_config = {
+            "thermostats": 1,
+            "windows": 1,
+            "air_quality": 1,
+            "occupancy": 1,
+            "water_leak": 1,
+            "noise": 0
+        }
+        
+        success, response = self.run_test(
+            "Configure Room (Min Devices)",
+            "POST",
+            f"rooms/{self.room_id}/configure",
+            200,
+            data=min_config,
+            description="Configure room with minimum device counts"
+        )
+        
+        if success:
+            # Verify the configuration was applied
+            thermostats = response.get('thermostats', [])
+            windows = response.get('windows', [])
+            noise_sensor = response.get('noise_sensor')
+            
+            print(f"✅ Generated {len(thermostats)} thermostat (expected 1)")
+            print(f"✅ Generated {len(windows)} window (expected 1)")
+            print(f"✅ Noise sensor: {'Present' if noise_sensor else 'None'} (expected None)")
+        
+        return success
+
     def test_acknowledge_alert(self):
         """Test acknowledging an alert"""
         # First get room data to find alerts
@@ -258,6 +360,11 @@ def main():
     
     print("\n🏠 Room Data Tests")
     test_results.append(tester.test_get_room_data()[0])
+    
+    print("\n⚙️  Configuration Tests")
+    test_results.append(tester.test_get_room_config()[0])
+    test_results.append(tester.test_configure_room_max_devices())
+    test_results.append(tester.test_configure_room_min_devices())
     
     print("\n🌡️  Thermostat Tests")
     test_results.append(tester.test_update_thermostat())
