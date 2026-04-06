@@ -170,7 +170,7 @@ export default function CompactWidget({ room, config, onConfigChange, onClick, l
               icon={<Flame className="w-4 h-4 text-[#FF9500]" strokeWidth={1.5} />}
               label="THERMO"
               value={mainThermo ? `${mainThermo.target_temp}° ${mainThermo.mode}` : '--'}
-              highlight={mainThermo?.mode === 'heating' ? '#FF9500' : mainThermo?.mode === 'cooling' ? '#007AFF' : null}
+              highlight={mainThermo?.mode === 'heat' ? '#FF9500' : mainThermo?.mode === 'auto' ? '#34C759' : null}
               testId="widget-tile-thermo"
             />
             <MiniTile

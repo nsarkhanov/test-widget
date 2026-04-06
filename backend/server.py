@@ -5,10 +5,10 @@ from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List, Optional
-import uuid
+from pydantic import BaseModel, Field
+from typing import Optional
 from datetime import datetime, timezone, timedelta
+import random
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -20,12 +20,14 @@ db = client[os.environ['DB_NAME']]
 app = FastAPI()
 api_router = APIRouter(prefix="/api")
 
-# --- Models ---
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logger = logging.getLogger(__name__)
 
+# --- Models ---
 class ThermostatUpdate(BaseModel):
     target_temp: Optional[float] = None
     mode: Optional[str] = None
-    auto_mode: Optional[bool] = None
+    preset: Optional[str] = None
 
 class AutomationToggle(BaseModel):
     enabled: bool
@@ -38,320 +40,68 @@ class DeviceConfig(BaseModel):
     water_leak: int = Field(default=2, ge=0, le=2)
     noise: int = Field(default=1, ge=0, le=1)
 
-# --- Mock Data ---
+# --- Mock Data Generation ---
+THERMO_NAMES = ["Main Thermostat", "Bathroom TRV", "Bedroom TRV", "Living Room TRV"]
+THERMO_MODELS = ["Aqara E1 TRV", "Sonoff TRVZB", "Moes BRT-100", "Tuya ZS-TRV"]
+WINDOW_NAMES = [("Window A", "North"), ("Window B", "East"), ("Window C", "South"), ("Window D", "West")]
+WINDOW_MODELS = ["Aqara MCCGQ11LM", "Sonoff SNZB-04", "Tuya TS0203", "Xiaomi RTCGQ01LM"]
+AQ_NAMES = ["Main Sensor", "Secondary Sensor"]
+AQ_MODELS = ["Milesight AM308", "Milesight AM319"]
+OCC_NAMES = ["Main Room", "Bathroom"]
+OCC_MODELS = ["Aqara FP2", "Philips Hue Motion"]
+WL_NAMES = ["Bathroom Floor", "Kitchen Sink"]
+WL_MODELS = ["Aqara SJCGQ11LM", "Tuya TS0207"]
+NOISE_MODELS = ["Milesight AM308"]
+PRESETS = ["manual", "eco", "comfort"]
+MODES = ["auto", "heat", "off"]
+WINDOW_STATES = ["closed", "half_open", "open"]
 
-ROOM_DATA = {
-    "room_id": "room-6",
-    "name": "Room 6",
-    "floor": "2nd Floor",
-    "building": "Main Building",
-    "status": "online",
-    "occupancy_sensors": [
-        {
-            "id": "occ-1",
-            "name": "Main Room",
-            "status": "occupied",
-            "person_count": 2,
-            "last_motion": (datetime.now(timezone.utc) - timedelta(minutes=3)).isoformat()
-        },
-        {
-            "id": "occ-2",
-            "name": "Bathroom",
-            "status": "empty",
-            "person_count": 0,
-            "last_motion": (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
-        }
-    ],
-    "booking": {
-        "status": "checked_in",
-        "guest_name": "Sarah Mitchell",
-        "check_in": (datetime.now(timezone.utc) - timedelta(hours=4)).isoformat(),
-        "check_out": (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
-    },
-    "thermostats": [
-        {
-            "id": "thermo-1",
-            "name": "Main Thermostat",
-            "current_temp": 22.0,
-            "target_temp": 24.0,
-            "humidity": 54,
-            "mode": "heating",
-            "auto_mode": True,
-            "battery": 87
-        },
-        {
-            "id": "thermo-2",
-            "name": "Bathroom",
-            "current_temp": 20.5,
-            "target_temp": 22.0,
-            "humidity": 62,
-            "mode": "heating",
-            "auto_mode": False,
-            "battery": 93
-        }
-    ],
-    "air_quality_sensors": [
-        {
-            "id": "aq-1",
-            "name": "Main Sensor",
-            "device": "Milesight AM308",
-            "overall": "good",
-            "temperature": 22.0,
-            "humidity": 54,
-            "co2": 420,
-            "co2_unit": "ppm",
-            "tvoc": 0.15,
-            "tvoc_unit": "mg/m3",
-            "pm25": 8,
-            "pm25_unit": "ug/m3",
-            "light": 340,
-            "light_unit": "lux",
-            "barometric_pressure": 1013.2,
-            "pressure_unit": "hPa"
-        }
-    ],
-    "windows": [
-        {"id": "win-1", "name": "Window A", "location": "North", "status": "closed"},
-        {"id": "win-2", "name": "Window B", "location": "East", "status": "half_open"},
-        {"id": "win-3", "name": "Window C", "location": "South", "status": "closed"}
-    ],
-    "water_leak_sensors": [
-        {
-            "id": "wl-1",
-            "name": "Bathroom Floor",
-            "status": "leak_detected",
-            "detected_at": (datetime.now(timezone.utc) - timedelta(minutes=12)).isoformat()
-        },
-        {
-            "id": "wl-2",
-            "name": "Kitchen Sink",
-            "status": "safe",
-            "detected_at": None
-        }
-    ],
-    "noise_sensor": {
-        "id": "noise-1",
-        "level_db": 42,
-        "status": "moderate",
-        "description": "Normal conversation"
-    },
-    "alerts": [
-        {
-            "id": "alert-1",
-            "type": "critical",
-            "title": "Water Leak Detected",
-            "message": "Bathroom floor sensor triggered",
-            "timestamp": (datetime.now(timezone.utc) - timedelta(minutes=12)).isoformat(),
-            "acknowledged": False
-        },
-        {
-            "id": "alert-2",
-            "type": "warning",
-            "title": "Window Left Open",
-            "message": "Window B (East) is half open while heating is active",
-            "timestamp": (datetime.now(timezone.utc) - timedelta(minutes=30)).isoformat(),
-            "acknowledged": False
-        }
-    ]
-}
+now = datetime.now(timezone.utc)
 
-LOGS_DATA = [
-    {"id": "log-1", "type": "alert", "message": "Water leak detected - Bathroom floor sensor", "timestamp": (datetime.now(timezone.utc) - timedelta(minutes=12)).isoformat()},
-    {"id": "log-2", "type": "action", "message": "Thermostat mode changed to Heating", "timestamp": (datetime.now(timezone.utc) - timedelta(minutes=30)).isoformat()},
-    {"id": "log-3", "type": "info", "message": "Window B (East) opened to half position", "timestamp": (datetime.now(timezone.utc) - timedelta(minutes=35)).isoformat()},
-    {"id": "log-4", "type": "alert", "message": "CO2 level briefly exceeded 600ppm", "timestamp": (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()},
-    {"id": "log-5", "type": "action", "message": "Guest Sarah Mitchell checked in", "timestamp": (datetime.now(timezone.utc) - timedelta(hours=4)).isoformat()},
-    {"id": "log-6", "type": "info", "message": "Occupancy detected - 2 persons", "timestamp": (datetime.now(timezone.utc) - timedelta(hours=4, minutes=5)).isoformat()},
-    {"id": "log-7", "type": "action", "message": "Auto-mode enabled for Main Thermostat", "timestamp": (datetime.now(timezone.utc) - timedelta(hours=5)).isoformat()},
-    {"id": "log-8", "type": "info", "message": "Room cleaned and prepared", "timestamp": (datetime.now(timezone.utc) - timedelta(hours=6)).isoformat()},
-    {"id": "log-9", "type": "action", "message": "Target temperature set to 24C", "timestamp": (datetime.now(timezone.utc) - timedelta(hours=6, minutes=10)).isoformat()},
-    {"id": "log-10", "type": "info", "message": "Daily air quality check passed", "timestamp": (datetime.now(timezone.utc) - timedelta(hours=8)).isoformat()},
-]
+def gen_last_seen(mins_ago=None):
+    m = mins_ago or random.randint(1, 120)
+    return (now - timedelta(minutes=m)).isoformat()
 
-AUTOMATIONS_DATA = [
-    {
-        "id": "auto-1",
-        "name": "Window Open -> Thermostat Off",
-        "description": "When any window opens, pause heating/cooling to save energy",
-        "trigger": "Window sensor opens",
-        "action": "Pause thermostat",
-        "enabled": True,
-        "last_triggered": (datetime.now(timezone.utc) - timedelta(minutes=35)).isoformat()
-    },
-    {
-        "id": "auto-2",
-        "name": "Occupancy -> Climate Adjust",
-        "description": "Adjust temperature based on occupancy detection",
-        "trigger": "Room becomes empty",
-        "action": "Set thermostat to eco mode (18C)",
-        "enabled": True,
-        "last_triggered": (datetime.now(timezone.utc) - timedelta(hours=6)).isoformat()
-    },
-    {
-        "id": "auto-3",
-        "name": "High CO2 -> Open Window",
-        "description": "Alert to open windows when CO2 exceeds 800ppm",
-        "trigger": "CO2 > 800 ppm",
-        "action": "Send alert notification",
-        "enabled": True,
-        "last_triggered": (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
-    },
-    {
-        "id": "auto-4",
-        "name": "Night Mode",
-        "description": "Reduce temperature and dim lights after 10 PM",
-        "trigger": "Time is 22:00",
-        "action": "Set temp to 20C, dim lights",
-        "enabled": False,
-        "last_triggered": None
-    },
-    {
-        "id": "auto-5",
-        "name": "Check-out Cleanup",
-        "description": "Reset room settings when guest checks out",
-        "trigger": "Guest checks out",
-        "action": "Reset thermostat, close windows, run diagnostics",
-        "enabled": True,
-        "last_triggered": None
-    }
-]
-
-
-async def seed_room_data():
-    await db.rooms.delete_many({"room_id": "room-6"})
-    await db.rooms.insert_one(ROOM_DATA.copy())
-    logger.info("Seeded room data for Room 6")
-
-    await db.logs.delete_many({"id": {"$regex": "^log-"}})
-    await db.logs.insert_many([l.copy() for l in LOGS_DATA])
-    logger.info("Seeded activity logs")
-
-    await db.automations.delete_many({"id": {"$regex": "^auto-"}})
-    await db.automations.insert_many([a.copy() for a in AUTOMATIONS_DATA])
-    logger.info("Seeded automations")
-
-
-@app.on_event("startup")
-async def startup():
-    await seed_room_data()
-
-
-# --- Routes ---
-
-@api_router.get("/")
-async def root():
-    return {"message": "Smart Room API"}
-
-
-@api_router.get("/rooms/{room_id}")
-async def get_room(room_id: str):
-    room = await db.rooms.find_one({"room_id": room_id}, {"_id": 0})
-    if not room:
-        raise HTTPException(status_code=404, detail="Room not found")
-    return room
-
-
-@api_router.put("/rooms/{room_id}/thermostats/{thermostat_id}")
-async def update_thermostat(room_id: str, thermostat_id: str, update: ThermostatUpdate):
-    room = await db.rooms.find_one({"room_id": room_id}, {"_id": 0})
-    if not room:
-        raise HTTPException(status_code=404, detail="Room not found")
-
-    thermostat_index = None
-    for i, t in enumerate(room.get("thermostats", [])):
-        if t["id"] == thermostat_id:
-            thermostat_index = i
-            break
-
-    if thermostat_index is None:
-        raise HTTPException(status_code=404, detail="Thermostat not found")
-
-    update_fields = {}
-    if update.target_temp is not None:
-        update_fields[f"thermostats.{thermostat_index}.target_temp"] = update.target_temp
-    if update.mode is not None:
-        update_fields[f"thermostats.{thermostat_index}.mode"] = update.mode
-    if update.auto_mode is not None:
-        update_fields[f"thermostats.{thermostat_index}.auto_mode"] = update.auto_mode
-
-    if update_fields:
-        await db.rooms.update_one({"room_id": room_id}, {"$set": update_fields})
-
-    updated_room = await db.rooms.find_one({"room_id": room_id}, {"_id": 0})
-    for t in updated_room.get("thermostats", []):
-        if t["id"] == thermostat_id:
-            return t
-
-    raise HTTPException(status_code=500, detail="Update failed")
-
-
-@api_router.get("/rooms/{room_id}/logs")
-async def get_room_logs(room_id: str):
-    logs = await db.logs.find({}, {"_id": 0}).sort("timestamp", -1).to_list(50)
-    return logs
-
-
-@api_router.get("/rooms/{room_id}/automations")
-async def get_room_automations(room_id: str):
-    automations = await db.automations.find({}, {"_id": 0}).to_list(50)
-    return automations
-
-
-@api_router.put("/rooms/{room_id}/automations/{automation_id}")
-async def toggle_automation(room_id: str, automation_id: str, body: AutomationToggle):
-    result = await db.automations.update_one(
-        {"id": automation_id},
-        {"$set": {"enabled": body.enabled}}
-    )
-    if result.matched_count == 0:
-        raise HTTPException(status_code=404, detail="Automation not found")
-    updated = await db.automations.find_one({"id": automation_id}, {"_id": 0})
-    return updated
-
-
-def generate_mock_devices(config: DeviceConfig):
-    """Generate mock device arrays based on requested counts."""
-    import random
-
-    THERMOSTAT_NAMES = ["Main Thermostat", "Bathroom", "Bedroom", "Living Area"]
-    MODES = ["heating", "cooling", "fan", "off"]
-    WINDOW_NAMES = [("Window A", "North"), ("Window B", "East"), ("Window C", "South"), ("Window D", "West")]
-    WINDOW_STATES = ["closed", "half_open", "open"]
-    AQ_NAMES = ["Main Sensor", "Secondary Sensor"]
-    OCC_NAMES = ["Main Room", "Bathroom"]
-    WL_NAMES = ["Bathroom Floor", "Kitchen Sink"]
-
-    now = datetime.now(timezone.utc)
-
-    thermostats = []
-    for i in range(config.thermostats):
-        thermostats.append({
+def gen_thermostats(count):
+    result = []
+    for i in range(count):
+        result.append({
             "id": f"thermo-{i+1}",
-            "name": THERMOSTAT_NAMES[i] if i < len(THERMOSTAT_NAMES) else f"Thermostat {i+1}",
+            "name": THERMO_NAMES[i] if i < len(THERMO_NAMES) else f"TRV {i+1}",
+            "model": THERMO_MODELS[i] if i < len(THERMO_MODELS) else "Generic TRV",
             "current_temp": round(random.uniform(18, 24), 1),
             "target_temp": round(random.uniform(20, 26), 1),
             "humidity": random.randint(40, 70),
-            "mode": MODES[random.randint(0, 1)],
-            "auto_mode": random.choice([True, False]),
-            "battery": random.randint(60, 99)
+            "mode": random.choice(["auto", "heat"]),
+            "preset": random.choice(PRESETS),
+            "battery": random.randint(40, 99),
+            "last_seen": gen_last_seen(random.randint(1, 30)),
+            "valve_position": random.randint(0, 100)
         })
+    return result
 
-    windows = []
-    for i in range(config.windows):
+def gen_windows(count):
+    result = []
+    for i in range(count):
         name, loc = WINDOW_NAMES[i] if i < len(WINDOW_NAMES) else (f"Window {i+1}", "Unknown")
-        windows.append({
+        result.append({
             "id": f"win-{i+1}",
             "name": name,
             "location": loc,
-            "status": random.choice(WINDOW_STATES) if i > 0 else "closed"
+            "model": WINDOW_MODELS[i] if i < len(WINDOW_MODELS) else "Generic Sensor",
+            "status": "closed" if i == 0 else random.choice(WINDOW_STATES),
+            "battery": random.randint(50, 100),
+            "last_seen": gen_last_seen(random.randint(1, 60))
         })
+    return result
 
-    aq_sensors = []
-    for i in range(config.air_quality):
-        aq_sensors.append({
+def gen_aq(count):
+    result = []
+    for i in range(count):
+        result.append({
             "id": f"aq-{i+1}",
             "name": AQ_NAMES[i] if i < len(AQ_NAMES) else f"AQ Sensor {i+1}",
-            "device": "Milesight AM308",
+            "model": AQ_MODELS[i] if i < len(AQ_MODELS) else "Generic AQ",
             "overall": random.choice(["good", "good", "good", "poor"]),
             "temperature": round(random.uniform(19, 25), 1),
             "humidity": random.randint(40, 65),
@@ -364,132 +114,203 @@ def generate_mock_devices(config: DeviceConfig):
             "light": random.randint(100, 500),
             "light_unit": "lux",
             "barometric_pressure": round(random.uniform(1008, 1020), 1),
-            "pressure_unit": "hPa"
+            "pressure_unit": "hPa",
+            "battery": None,
+            "last_seen": gen_last_seen(random.randint(1, 15))
         })
+    return result
 
-    occ_sensors = []
-    for i in range(config.occupancy):
-        is_occupied = i == 0
-        occ_sensors.append({
+def gen_occupancy(count):
+    result = []
+    for i in range(count):
+        occ = i == 0
+        result.append({
             "id": f"occ-{i+1}",
             "name": OCC_NAMES[i] if i < len(OCC_NAMES) else f"Zone {i+1}",
-            "status": "occupied" if is_occupied else "empty",
-            "person_count": random.randint(1, 3) if is_occupied else 0,
-            "last_motion": (now - timedelta(minutes=random.randint(1, 60))).isoformat()
+            "model": OCC_MODELS[i] if i < len(OCC_MODELS) else "Generic Motion",
+            "status": "occupied" if occ else "empty",
+            "person_count": random.randint(1, 3) if occ else 0,
+            "last_motion": gen_last_seen(3 if occ else 60),
+            "battery": None if i == 0 else random.randint(60, 100),
+            "last_seen": gen_last_seen(random.randint(1, 20))
         })
+    return result
 
-    wl_sensors = []
-    for i in range(config.water_leak):
-        has_leak = i == 0 and random.random() < 0.5
-        wl_sensors.append({
+def gen_water_leak(count):
+    result = []
+    for i in range(count):
+        leak = i == 0 and random.random() < 0.5
+        result.append({
             "id": f"wl-{i+1}",
             "name": WL_NAMES[i] if i < len(WL_NAMES) else f"Sensor {i+1}",
-            "status": "leak_detected" if has_leak else "safe",
-            "detected_at": (now - timedelta(minutes=12)).isoformat() if has_leak else None
+            "model": WL_MODELS[i] if i < len(WL_MODELS) else "Generic Leak",
+            "status": "leak_detected" if leak else "safe",
+            "detected_at": gen_last_seen(12) if leak else None,
+            "battery": random.randint(60, 100),
+            "last_seen": gen_last_seen(random.randint(1, 45))
         })
+    return result
 
-    noise_sensor = None
-    if config.noise >= 1:
-        db_level = random.randint(25, 70)
-        noise_sensor = {
-            "id": "noise-1",
-            "level_db": db_level,
-            "status": "quiet" if db_level < 40 else ("moderate" if db_level < 55 else "noisy"),
-            "description": "Quiet" if db_level < 40 else ("Normal conversation" if db_level < 55 else "Loud environment")
-        }
-
+def gen_noise(count):
+    if count < 1:
+        return None
+    db_level = random.randint(25, 70)
     return {
-        "thermostats": thermostats,
-        "windows": windows,
-        "air_quality_sensors": aq_sensors,
-        "occupancy_sensors": occ_sensors,
-        "water_leak_sensors": wl_sensors,
-        "noise_sensor": noise_sensor,
+        "id": "noise-1",
+        "model": NOISE_MODELS[0],
+        "level_db": db_level,
+        "status": "quiet" if db_level < 40 else ("moderate" if db_level < 55 else "noisy"),
+        "description": "Quiet" if db_level < 40 else ("Normal conversation" if db_level < 55 else "Loud"),
+        "battery": None,
+        "last_seen": gen_last_seen(random.randint(1, 10))
     }
 
+def generate_mock_devices(config):
+    return {
+        "thermostats": gen_thermostats(config.thermostats),
+        "windows": gen_windows(config.windows),
+        "air_quality_sensors": gen_aq(config.air_quality),
+        "occupancy_sensors": gen_occupancy(config.occupancy),
+        "water_leak_sensors": gen_water_leak(config.water_leak),
+        "noise_sensor": gen_noise(config.noise),
+    }
 
-@api_router.post("/rooms/{room_id}/configure")
-async def configure_room_devices(room_id: str, config: DeviceConfig):
+# Default seeded room
+DEFAULT_CONFIG = DeviceConfig(thermostats=2, windows=3, air_quality=1, occupancy=2, water_leak=2, noise=1)
+
+ROOM_STATIC = {
+    "room_id": "room-6",
+    "name": "Room 6",
+    "floor": "2nd Floor",
+    "building": "Main Building",
+    "status": "online",
+    "booking": {
+        "status": "checked_in",
+        "guest_name": "Sarah Mitchell",
+        "check_in": (now - timedelta(hours=4)).isoformat(),
+        "check_out": (now + timedelta(days=2)).isoformat()
+    }
+}
+
+LOGS_DATA = [
+    {"id": "log-1", "type": "alert", "message": "Water leak detected - Bathroom floor sensor", "timestamp": (now - timedelta(minutes=12)).isoformat()},
+    {"id": "log-2", "type": "action", "message": "Thermostat mode changed to Heating", "timestamp": (now - timedelta(minutes=30)).isoformat()},
+    {"id": "log-3", "type": "info", "message": "Window B opened to half position", "timestamp": (now - timedelta(minutes=35)).isoformat()},
+    {"id": "log-4", "type": "alert", "message": "CO2 level briefly exceeded 600ppm", "timestamp": (now - timedelta(hours=1)).isoformat()},
+    {"id": "log-5", "type": "action", "message": "Guest Sarah Mitchell checked in", "timestamp": (now - timedelta(hours=4)).isoformat()},
+    {"id": "log-6", "type": "info", "message": "Occupancy detected - 2 persons", "timestamp": (now - timedelta(hours=4, minutes=5)).isoformat()},
+    {"id": "log-7", "type": "action", "message": "Auto-mode enabled for Main Thermostat", "timestamp": (now - timedelta(hours=5)).isoformat()},
+    {"id": "log-8", "type": "info", "message": "Room cleaned and prepared", "timestamp": (now - timedelta(hours=6)).isoformat()},
+]
+
+AUTOMATIONS_DATA = [
+    {"id": "auto-1", "name": "Window Open -> TRV Off", "description": "When any window opens, pause TRV to save energy", "trigger": "Window opens", "action": "Pause TRV", "enabled": True, "last_triggered": (now - timedelta(minutes=35)).isoformat()},
+    {"id": "auto-2", "name": "Occupancy -> Eco Mode", "description": "Switch to eco preset when room is empty", "trigger": "Room empty", "action": "Set preset: eco", "enabled": True, "last_triggered": (now - timedelta(hours=6)).isoformat()},
+    {"id": "auto-3", "name": "High CO2 -> Alert", "description": "Alert when CO2 exceeds 800ppm", "trigger": "CO2 > 800ppm", "action": "Send notification", "enabled": True, "last_triggered": (now - timedelta(hours=1)).isoformat()},
+    {"id": "auto-4", "name": "Night Mode", "description": "Set eco preset after 10 PM", "trigger": "Time is 22:00", "action": "Set preset: eco", "enabled": False, "last_triggered": None},
+    {"id": "auto-5", "name": "Check-out Reset", "description": "Reset room on guest checkout", "trigger": "Guest checks out", "action": "Reset all devices", "enabled": True, "last_triggered": None},
+]
+
+def build_alerts(devices):
+    alerts = []
+    for wl in devices.get("water_leak_sensors", []):
+        if wl["status"] == "leak_detected":
+            alerts.append({"id": f"alert-wl-{wl['id']}", "type": "critical", "title": "Water Leak Detected", "message": f"{wl['name']} sensor triggered", "timestamp": now.isoformat(), "acknowledged": False})
+    for win in devices.get("windows", []):
+        if win["status"] in ["open", "half_open"]:
+            has_heat = any(t["mode"] == "heat" for t in devices.get("thermostats", []))
+            if has_heat:
+                alerts.append({"id": f"alert-win-{win['id']}", "type": "warning", "title": "Window Open While Heating", "message": f"{win['name']} ({win['location']}) is {win['status'].replace('_',' ')}", "timestamp": now.isoformat(), "acknowledged": False})
+    return alerts
+
+async def seed_room_data():
+    await db.rooms.delete_many({"room_id": "room-6"})
+    devices = generate_mock_devices(DEFAULT_CONFIG)
+    room = {**ROOM_STATIC, **devices, "alerts": build_alerts(devices), "device_config": DEFAULT_CONFIG.model_dump()}
+    await db.rooms.insert_one(room)
+    logger.info("Seeded room data")
+    await db.logs.delete_many({"id": {"$regex": "^log-"}})
+    await db.logs.insert_many([l.copy() for l in LOGS_DATA])
+    await db.automations.delete_many({"id": {"$regex": "^auto-"}})
+    await db.automations.insert_many([a.copy() for a in AUTOMATIONS_DATA])
+
+@app.on_event("startup")
+async def startup():
+    await seed_room_data()
+
+# --- Routes ---
+@api_router.get("/")
+async def root():
+    return {"message": "Smart Room API"}
+
+@api_router.get("/rooms/{room_id}")
+async def get_room(room_id: str):
     room = await db.rooms.find_one({"room_id": room_id}, {"_id": 0})
     if not room:
         raise HTTPException(status_code=404, detail="Room not found")
+    return room
 
+@api_router.put("/rooms/{room_id}/thermostats/{thermostat_id}")
+async def update_thermostat(room_id: str, thermostat_id: str, update: ThermostatUpdate):
+    room = await db.rooms.find_one({"room_id": room_id}, {"_id": 0})
+    if not room:
+        raise HTTPException(status_code=404, detail="Room not found")
+    idx = next((i for i, t in enumerate(room.get("thermostats", [])) if t["id"] == thermostat_id), None)
+    if idx is None:
+        raise HTTPException(status_code=404, detail="Thermostat not found")
+    fields = {}
+    if update.target_temp is not None:
+        fields[f"thermostats.{idx}.target_temp"] = update.target_temp
+    if update.mode is not None:
+        fields[f"thermostats.{idx}.mode"] = update.mode
+    if update.preset is not None:
+        fields[f"thermostats.{idx}.preset"] = update.preset
+    if fields:
+        await db.rooms.update_one({"room_id": room_id}, {"$set": fields})
+    updated = await db.rooms.find_one({"room_id": room_id}, {"_id": 0})
+    return next(t for t in updated["thermostats"] if t["id"] == thermostat_id)
+
+@api_router.get("/rooms/{room_id}/logs")
+async def get_room_logs(room_id: str):
+    return await db.logs.find({}, {"_id": 0}).sort("timestamp", -1).to_list(50)
+
+@api_router.get("/rooms/{room_id}/automations")
+async def get_room_automations(room_id: str):
+    return await db.automations.find({}, {"_id": 0}).to_list(50)
+
+@api_router.put("/rooms/{room_id}/automations/{automation_id}")
+async def toggle_automation(room_id: str, automation_id: str, body: AutomationToggle):
+    r = await db.automations.update_one({"id": automation_id}, {"$set": {"enabled": body.enabled}})
+    if r.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Automation not found")
+    return await db.automations.find_one({"id": automation_id}, {"_id": 0})
+
+@api_router.put("/rooms/{room_id}/alerts/{alert_id}/acknowledge")
+async def acknowledge_alert(room_id: str, alert_id: str):
+    r = await db.rooms.update_one({"room_id": room_id, "alerts.id": alert_id}, {"$set": {"alerts.$.acknowledged": True}})
+    if r.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Alert not found")
+    return {"status": "acknowledged"}
+
+@api_router.post("/rooms/{room_id}/configure")
+async def configure_room(room_id: str, config: DeviceConfig):
+    room = await db.rooms.find_one({"room_id": room_id}, {"_id": 0})
+    if not room:
+        raise HTTPException(status_code=404, detail="Room not found")
     devices = generate_mock_devices(config)
-
-    # Build alerts based on new devices
-    alerts = []
-    for wl in devices["water_leak_sensors"]:
-        if wl["status"] == "leak_detected":
-            alerts.append({
-                "id": f"alert-wl-{wl['id']}",
-                "type": "critical",
-                "title": "Water Leak Detected",
-                "message": f"{wl['name']} sensor triggered",
-                "timestamp": datetime.now(timezone.utc).isoformat(),
-                "acknowledged": False
-            })
-    for win in devices["windows"]:
-        if win["status"] in ["open", "half_open"]:
-            has_heating = any(t["mode"] == "heating" for t in devices["thermostats"])
-            if has_heating:
-                alerts.append({
-                    "id": f"alert-win-{win['id']}",
-                    "type": "warning",
-                    "title": "Window Open While Heating",
-                    "message": f"{win['name']} ({win['location']}) is {win['status'].replace('_', ' ')}",
-                    "timestamp": datetime.now(timezone.utc).isoformat(),
-                    "acknowledged": False
-                })
-
-    update = {**devices, "alerts": alerts, "device_config": config.model_dump()}
+    update = {**devices, "alerts": build_alerts(devices), "device_config": config.model_dump()}
     await db.rooms.update_one({"room_id": room_id}, {"$set": update})
-
-    updated_room = await db.rooms.find_one({"room_id": room_id}, {"_id": 0})
-    return updated_room
-
+    return await db.rooms.find_one({"room_id": room_id}, {"_id": 0})
 
 @api_router.get("/rooms/{room_id}/config")
 async def get_room_config(room_id: str):
     room = await db.rooms.find_one({"room_id": room_id}, {"_id": 0})
     if not room:
         raise HTTPException(status_code=404, detail="Room not found")
-    default_config = {
-        "thermostats": len(room.get("thermostats", [])),
-        "windows": len(room.get("windows", [])),
-        "air_quality": len(room.get("air_quality_sensors", [])),
-        "occupancy": len(room.get("occupancy_sensors", [])),
-        "water_leak": len(room.get("water_leak_sensors", [])),
-        "noise": 1 if room.get("noise_sensor") else 0
-    }
-    return room.get("device_config", default_config)
-
-
-@api_router.put("/rooms/{room_id}/alerts/{alert_id}/acknowledge")
-async def acknowledge_alert(room_id: str, alert_id: str):
-    result = await db.rooms.update_one(
-        {"room_id": room_id, "alerts.id": alert_id},
-        {"$set": {"alerts.$.acknowledged": True}}
-    )
-    if result.matched_count == 0:
-        raise HTTPException(status_code=404, detail="Alert not found")
-    return {"status": "acknowledged"}
-
+    return room.get("device_config", DEFAULT_CONFIG.model_dump())
 
 app.include_router(api_router)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
+app.add_middleware(CORSMiddleware, allow_credentials=True, allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','), allow_methods=["*"], allow_headers=["*"])
 
 @app.on_event("shutdown")
 async def shutdown_db_client():

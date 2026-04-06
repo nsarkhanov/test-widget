@@ -1,6 +1,5 @@
 import CompactHeader from "@/components/CompactHeader";
 import DeviceGrid from "@/components/DeviceGrid";
-import SystemPanels from "@/components/SystemPanels";
 import { ArrowLeft } from "lucide-react";
 
 export default function RoomDetailPage({ room, logs, automations, onUpdateThermostat, onToggleAutomation, onAcknowledgeAlert, onBack }) {
@@ -22,16 +21,18 @@ export default function RoomDetailPage({ room, logs, automations, onUpdateThermo
       )}
 
       {/* Compact Header */}
-      <CompactHeader room={room} onAcknowledgeAlert={onAcknowledgeAlert} />
+      <CompactHeader room={room} />
 
-      {/* Compact Device Grid */}
-      <div className="max-w-[1400px] mx-auto px-3 sm:px-4 lg:px-6 pb-4 -mt-4 relative z-10">
-        <DeviceGrid room={room} onUpdateThermostat={onUpdateThermostat} />
-
-        {/* System Panels */}
-        <div className="mt-4">
-          <SystemPanels logs={logs} automations={automations} onToggleAutomation={onToggleAutomation} />
-        </div>
+      {/* Device Grid - follows wireframe layout */}
+      <div className="max-w-[1400px] mx-auto px-3 sm:px-4 lg:px-6 pb-6 -mt-4 relative z-10">
+        <DeviceGrid
+          room={room}
+          onUpdateThermostat={onUpdateThermostat}
+          logs={logs}
+          automations={automations}
+          onToggleAutomation={onToggleAutomation}
+          onAcknowledgeAlert={onAcknowledgeAlert}
+        />
       </div>
     </div>
   );

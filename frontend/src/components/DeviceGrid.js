@@ -1,76 +1,88 @@
-import { useState } from "react";
 import ThermostatTile from "@/components/tiles/ThermostatTile";
 import AirQualityTile from "@/components/tiles/AirQualityTile";
 import WindowTile from "@/components/tiles/WindowTile";
 import WaterLeakTile from "@/components/tiles/WaterLeakTile";
 import OccupancyTile from "@/components/tiles/OccupancyTile";
 import NoiseTile from "@/components/tiles/NoiseTile";
-import BookingTile from "@/components/tiles/BookingTile";
+import AlertsPanel from "@/components/AlertsPanel";
+import SystemPanels from "@/components/SystemPanels";
 
-/**
- * Dynamic compact grid that fits all devices as tiles.
- * Logic: fewer devices = tiles span more cols, more = compact single col tiles
- */
-export default function DeviceGrid({ room, onUpdateThermostat }) {
+export default function DeviceGrid({ room, onUpdateThermostat, logs, automations, onToggleAutomation, onAcknowledgeAlert }) {
   const thermostats = room.thermostats || [];
   const aqSensors = room.air_quality_sensors || [];
   const windows = room.windows || [];
   const waterLeaks = room.water_leak_sensors || [];
   const occupancy = room.occupancy_sensors || [];
   const noise = room.noise_sensor;
-  const booking = room.booking;
+  const alerts = room.alerts?.filter(a => !a.acknowledged) || [];
 
-  // Count total small tiles (windows, water, occupancy, noise, booking)
-  const smallTileCount = windows.length + waterLeaks.length + occupancy.length + (noise ? 1 : 0) + (booking ? 1 : 0);
-
-  // Determine grid columns for small tiles: fewer = wider
-  const getSmallGridCols = () => {
-    if (smallTileCount <= 3) return "grid-cols-1 sm:grid-cols-3";
-    if (smallTileCount <= 6) return "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6";
-    return "grid-cols-3 sm:grid-cols-4 lg:grid-cols-6";
-  };
-
-  // Thermostat col spans
-  const getThermoColSpan = () => {
-    if (thermostats.length === 1) return "lg:col-span-2";
-    return "lg:col-span-1";
-  };
-
-  // AQ col spans
-  const getAqColSpan = () => {
-    if (aqSensors.length === 1) return "lg:col-span-2";
-    return "lg:col-span-1";
-  };
+  // Dynamic thermostat grid cols
+  const thermoGridCols = thermostats.length <= 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-2 sm:grid-cols-4';
+  const aqGridCols = aqSensors.length <= 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2';
 
   return (
-    <div className="space-y-3" data-testid="device-grid">
-      {/* Row 1: Thermostats + Air Quality in a 4-col grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-3">
-        {thermostats.map((t) => (
-          <div key={t.id} className={getThermoColSpan()}>
-            <ThermostatTile thermostat={t} onUpdate={onUpdateThermostat} compact={thermostats.length > 2} />
+    <div className="space-y-4" data-testid="device-grid">
+      {/* ROW 1: Thermostats Group + Air Quality Group */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* Thermostats Container */}
+        {thermostats.length > 0 && (
+          <div className="lg:col-span-2 bg-white/50 rounded-2xl border border-black/[0.03] p-3" data-testid="thermostats-group">
+            <p className="text-[9px] uppercase tracking-[0.2em] text-[#8E8E93] font-bold mb-2 px-1" style={{ fontFamily: 'Manrope, sans-serif' }}>
+              THERMOSTATS ({thermostats.length})
+            </p>
+            <div className={`grid ${thermoGridCols} gap-3`}>
+              {thermostats.map(t => (
+                <ThermostatTile key={t.id} thermostat={t} onUpdate={onUpdateThermostat} compact={thermostats.length > 2} />
+              ))}
+            </div>
           </div>
-        ))}
-        {aqSensors.map((aq) => (
-          <div key={aq.id} className={getAqColSpan()}>
-            <AirQualityTile sensor={aq} compact={aqSensors.length > 1} />
+        )}
+
+        {/* Air Quality Container */}
+        {aqSensors.length > 0 && (
+          <div className="lg:col-span-1 bg-white/50 rounded-2xl border border-black/[0.03] p-3" data-testid="air-quality-group">
+            <p className="text-[9px] uppercase tracking-[0.2em] text-[#8E8E93] font-bold mb-2 px-1" style={{ fontFamily: 'Manrope, sans-serif' }}>
+              AIR QUALITY ({aqSensors.length})
+            </p>
+            <div className={`grid ${aqGridCols} gap-3`}>
+              {aqSensors.map(aq => (
+                <AirQualityTile key={aq.id} sensor={aq} compact={aqSensors.length > 1} />
+              ))}
+            </div>
           </div>
-        ))}
+        )}
       </div>
 
-      {/* Row 2: All small sensor tiles in a dynamic grid */}
-      <div className={`grid ${getSmallGridCols()} gap-3`}>
-        {windows.map((w) => (
-          <WindowTile key={w.id} window={w} compact={windows.length > 2} />
-        ))}
-        {waterLeaks.map((wl) => (
-          <WaterLeakTile key={wl.id} sensor={wl} compact={waterLeaks.length > 1} />
-        ))}
-        {occupancy.map((occ) => (
-          <OccupancyTile key={occ.id} sensor={occ} compact={occupancy.length > 1} />
-        ))}
-        {noise && <NoiseTile sensor={noise} />}
-        {booking && <BookingTile booking={booking} />}
+      {/* ROW 2: Windows | Water Leak+Noise+Occupancy | Alerts | Logs+Automations */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Windows Column */}
+        <div className="bg-white/50 rounded-2xl border border-black/[0.03] p-3" data-testid="windows-group">
+          <p className="text-[9px] uppercase tracking-[0.2em] text-[#8E8E93] font-bold mb-2 px-1" style={{ fontFamily: 'Manrope, sans-serif' }}>
+            WINDOWS ({windows.length})
+          </p>
+          <div className="space-y-2">
+            {windows.map(w => <WindowTile key={w.id} window={w} />)}
+            {windows.length === 0 && <p className="text-[10px] text-[#8E8E93] py-4 text-center">No windows</p>}
+          </div>
+        </div>
+
+        {/* Water Leak + Noise + Occupancy Column */}
+        <div className="bg-white/50 rounded-2xl border border-black/[0.03] p-3" data-testid="sensors-column">
+          <p className="text-[9px] uppercase tracking-[0.2em] text-[#8E8E93] font-bold mb-2 px-1" style={{ fontFamily: 'Manrope, sans-serif' }}>
+            SENSORS
+          </p>
+          <div className="space-y-2">
+            {waterLeaks.map(wl => <WaterLeakTile key={wl.id} sensor={wl} />)}
+            {noise && <NoiseTile sensor={noise} />}
+            {occupancy.map(occ => <OccupancyTile key={occ.id} sensor={occ} />)}
+          </div>
+        </div>
+
+        {/* Alerts Column */}
+        <AlertsPanel alerts={alerts} onAcknowledge={onAcknowledgeAlert} />
+
+        {/* Activity & Automations Column */}
+        <SystemPanels logs={logs} automations={automations} onToggleAutomation={onToggleAutomation} />
       </div>
     </div>
   );
