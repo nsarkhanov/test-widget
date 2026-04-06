@@ -1,37 +1,31 @@
 # Smart Room Detail Page - PRD
 
 ## Original Problem Statement
-Build an expanded Room Detail Page for enterprise smart room management. Compact tile-based layout where all devices fit in a single grid area. Dynamic sizing: fewer devices = bigger tiles, more = compact.
+Build a Smart Room Detail Page for enterprise room management with compact widget entry point. The compact widget shows room status in a 3x3 grid. A settings gear lets users configure device counts (thermostats 0-4, windows 0-4, air quality 0-2, occupancy 0-2, water leak 0-2, noise 0-1). Clicking the widget opens a detail page that dynamically generates device tiles based on config.
 
 ## Architecture
-- Frontend: React 19 + Tailwind CSS + Shadcn UI
+- Frontend: React 19 + Tailwind CSS + Shadcn UI + React Router
 - Backend: FastAPI + MongoDB (Motor)
-- Data: Mock/seeded for Room 6
-
-## Device Limits Per Room
-- Thermostats: max 4
-- Windows: max 4
-- Air Quality: max 2
-- Person Detection: max 2
-- Water Leak: max 2
-- Noise: max 1
+- Data: Dynamically generated mock data based on device configuration
 
 ## What's Been Implemented (Apr 6, 2026)
-- v2: Compact tile-based layout replacing sprawling full-page design
-- Backend with arrays for all sensor types (occupancy_sensors, water_leak_sensors, air_quality_sensors)
-- Dynamic DeviceGrid with responsive column logic based on device count
-- Compact header with glassmorphism, quick stats, expandable alerts
-- Thermostat tiles with slider, mode buttons, auto toggle
-- Air quality tiles with bento metric grid
-- Small sensor tiles: windows, water leak, occupancy, noise, booking
+- v3: Added compact widget landing page + device configuration system
+- Compact widget (3x3 grid) matching original design reference
+- Settings gear opens modal with +/- stepper buttons for each device type
+- POST /api/rooms/{room_id}/configure generates mock devices dynamically
+- GET /api/rooms/{room_id}/config returns current config
+- Click widget → navigates to /room/room-6 detail page
+- Back button → returns to widget landing page
+- Dynamic scaling: fewer devices = wider tiles, more = compact tiles
+- All interactive controls: thermostat slider, mode buttons, auto toggle, automation switches, alert acknowledge
 - System panels with tabbed Activity Logs + Automations
-- All tests passing (Backend 100%, Frontend 100%)
+- Tests: Backend 100%, Frontend 90%+ (config stepper precision fixed)
 
 ## Prioritized Backlog
 ### P1 - Future
 - Real-time WebSocket updates
+- Multi-room overview with multiple compact widgets
 - Historical data charts
-- Multi-room overview page
 
 ### P2 - Nice to Have
 - Dark mode toggle

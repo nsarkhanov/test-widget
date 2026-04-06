@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Slider } from "@/components/ui/slider";
 import {
   Settings, Thermometer, Droplets, Wind, Flame,
   DoorOpen, AlertTriangle, Volume2, Users, CalendarCheck,
-  X, Check, Loader2
+  X, Check, Loader2, Minus, Plus
 } from "lucide-react";
 
 const DEVICE_LIMITS = {
@@ -41,9 +40,11 @@ export default function CompactWidget({ room, config, onConfigChange, onClick, l
 
   return (
     <div className="relative" data-testid="compact-widget">
-      {/* Config Modal Overlay */}
+      {/* Config Modal - Fixed Overlay */}
       {showConfig && (
-        <div className="absolute inset-0 z-20 bg-white rounded-3xl border border-black/[0.06] shadow-2xl p-5 flex flex-col" data-testid="config-panel">
+        <>
+          <div className="fixed inset-0 z-40 bg-black/20" onClick={() => setShowConfig(false)} />
+          <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[360px] bg-white rounded-3xl border border-black/[0.06] shadow-2xl p-5 flex flex-col" data-testid="config-panel">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-sm font-bold text-[#1C1C1E]" style={{ fontFamily: 'Outfit, sans-serif' }}>Device Configuration</h3>
             <button onClick={() => setShowConfig(false)} className="p-1 rounded-full hover:bg-[#F2F2F7] transition-colors" data-testid="config-close-button">
@@ -51,30 +52,39 @@ export default function CompactWidget({ room, config, onConfigChange, onClick, l
             </button>
           </div>
 
-          <div className="flex-1 space-y-4 overflow-y-auto">
+          <div className="flex-1 space-y-3 overflow-y-auto">
             {Object.entries(DEVICE_LIMITS).map(([key, def]) => {
               const Icon = def.icon;
               const val = localConfig[key] ?? 0;
               return (
-                <div key={key}>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <div className="flex items-center gap-2">
+                <div key={key} className="flex items-center justify-between py-2 border-b border-black/[0.04] last:border-0">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-7 h-7 rounded-lg bg-[#F2F2F7] flex items-center justify-center">
                       <Icon className="w-3.5 h-3.5 text-[#8E8E93]" strokeWidth={2} />
-                      <span className="text-xs font-semibold text-[#1C1C1E]" style={{ fontFamily: 'Manrope, sans-serif' }}>{def.label}</span>
                     </div>
-                    <span className="text-xs font-bold text-[#1C1C1E] w-6 text-right" style={{ fontFamily: 'Outfit, sans-serif' }} data-testid={`config-value-${key}`}>{val}</span>
+                    <div>
+                      <span className="text-xs font-semibold text-[#1C1C1E] block" style={{ fontFamily: 'Manrope, sans-serif' }}>{def.label}</span>
+                      <span className="text-[9px] text-[#8E8E93]" style={{ fontFamily: 'Manrope, sans-serif' }}>max {def.max}</span>
+                    </div>
                   </div>
-                  <Slider
-                    value={[val]}
-                    onValueChange={([v]) => setLocalConfig(prev => ({ ...prev, [key]: v }))}
-                    min={0}
-                    max={def.max}
-                    step={1}
-                    className="w-full"
-                    data-testid={`config-slider-${key}`}
-                  />
-                  <div className="flex justify-between mt-0.5 text-[9px] text-[#8E8E93]" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                    <span>0</span><span>max {def.max}</span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setLocalConfig(prev => ({ ...prev, [key]: Math.max(0, val - 1) }))}
+                      disabled={val <= 0}
+                      className="w-7 h-7 rounded-lg bg-[#F2F2F7] flex items-center justify-center hover:bg-[#E5E5EA] transition-colors disabled:opacity-30"
+                      data-testid={`config-minus-${key}`}
+                    >
+                      <Minus className="w-3 h-3 text-[#1C1C1E]" strokeWidth={2.5} />
+                    </button>
+                    <span className="text-sm font-bold text-[#1C1C1E] w-5 text-center tabular-nums" style={{ fontFamily: 'Outfit, sans-serif' }} data-testid={`config-value-${key}`}>{val}</span>
+                    <button
+                      onClick={() => setLocalConfig(prev => ({ ...prev, [key]: Math.min(def.max, val + 1) }))}
+                      disabled={val >= def.max}
+                      className="w-7 h-7 rounded-lg bg-[#F2F2F7] flex items-center justify-center hover:bg-[#E5E5EA] transition-colors disabled:opacity-30"
+                      data-testid={`config-plus-${key}`}
+                    >
+                      <Plus className="w-3 h-3 text-[#1C1C1E]" strokeWidth={2.5} />
+                    </button>
                   </div>
                 </div>
               );
@@ -91,12 +101,13 @@ export default function CompactWidget({ room, config, onConfigChange, onClick, l
             {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
             Apply Configuration
           </button>
-        </div>
+          </div>
+        </>
       )}
 
       {/* The Compact Widget */}
       <div
-        className={`bg-white rounded-3xl border border-black/[0.06] shadow-lg p-5 cursor-pointer hover:shadow-xl hover:-translate-y-1 transition-all duration-300 ${showConfig ? 'opacity-0 pointer-events-none' : ''}`}
+        className={`bg-white rounded-3xl border border-black/[0.06] shadow-lg p-5 cursor-pointer hover:shadow-xl hover:-translate-y-1 transition-all duration-300`}
         onClick={onClick}
         data-testid="widget-clickable"
       >
