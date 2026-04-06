@@ -27,7 +27,6 @@ logger = logging.getLogger(__name__)
 class ThermostatUpdate(BaseModel):
     target_temp: Optional[float] = None
     mode: Optional[str] = None
-    preset: Optional[str] = None
 
 class AutomationToggle(BaseModel):
     enabled: bool
@@ -52,8 +51,7 @@ OCC_MODELS = ["Aqara FP2", "Philips Hue Motion"]
 WL_NAMES = ["Bathroom Floor", "Kitchen Sink"]
 WL_MODELS = ["Aqara SJCGQ11LM", "Tuya TS0207"]
 NOISE_MODELS = ["Milesight AM308"]
-PRESETS = ["manual", "eco", "comfort"]
-MODES = ["auto", "heat", "off"]
+TRV_MODES = ["auto", "heat", "eco", "off"]
 WINDOW_STATES = ["closed", "half_open", "open"]
 
 now = datetime.now(timezone.utc)
@@ -72,8 +70,7 @@ def gen_thermostats(count):
             "current_temp": round(random.uniform(18, 24), 1),
             "target_temp": round(random.uniform(20, 26), 1),
             "humidity": random.randint(40, 70),
-            "mode": random.choice(["auto", "heat"]),
-            "preset": random.choice(PRESETS),
+            "mode": random.choice(["auto", "heat", "eco"]),
             "battery": random.randint(40, 99),
             "last_seen": gen_last_seen(random.randint(1, 30)),
             "valve_position": random.randint(0, 100)
@@ -263,8 +260,6 @@ async def update_thermostat(room_id: str, thermostat_id: str, update: Thermostat
         fields[f"thermostats.{idx}.target_temp"] = update.target_temp
     if update.mode is not None:
         fields[f"thermostats.{idx}.mode"] = update.mode
-    if update.preset is not None:
-        fields[f"thermostats.{idx}.preset"] = update.preset
     if fields:
         await db.rooms.update_one({"room_id": room_id}, {"$set": fields})
     updated = await db.rooms.find_one({"room_id": room_id}, {"_id": 0})
