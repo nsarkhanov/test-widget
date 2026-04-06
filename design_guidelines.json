@@ -1,0 +1,88 @@
+{
+  "theme": "Light",
+  "archetype": "Archetype 4 (Soft Utility - High-End Enterprise Dashboard)",
+  "design_philosophy": "Apple HomeKit meets enterprise reliability. Slick, modern, and clean interface prioritizing legibility, scalable widgets, and high-fidelity interaction design.",
+  "colors": {
+    "background": "#F2F2F7",
+    "surface": "#FFFFFF",
+    "surface_glass": "bg-white/70 backdrop-blur-2xl backdrop-saturate-150",
+    "text_primary": "#1C1C1E",
+    "text_secondary": "#8E8E93",
+    "border": "rgba(0,0,0,0.05)",
+    "primary": "#000000",
+    "accents": {
+      "cooling": "#007AFF",
+      "heating": "#FF9500",
+      "alert_red": "#FF3B30",
+      "success_green": "#34C759",
+      "warning_yellow": "#FFCC00"
+    }
+  },
+  "typography": {
+    "font_heading": "Outfit, sans-serif",
+    "font_body": "Manrope, sans-serif",
+    "rules": [
+      "No Inter for headings.",
+      "Headings (H1/H2) must have tight tracking (tracking-tight).",
+      "Overlines/Labels must be uppercase, tiny, wide spacing (tracking-[0.2em]).",
+      "Jump between heading and subheading must not exceed 2 Tailwind steps."
+    ]
+  },
+  "spacing_and_layout": {
+    "scale": "Generous spacing. Use p-6 to p-8 for cards to prevent text collision and maintain a premium feel.",
+    "layout_strategy": "Control Room Grid (MODE B)",
+    "grid_structure": "grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6",
+    "container_styles": "Rounded-2xl or Rounded-3xl for outer cards, with a 1px subtle inner border to ground them."
+  },
+  "components": {
+    "header": {
+      "style": "Full-width hero header. Use the provided room image as background. Apply a bg-black/30 overlay. Overlay a glassmorphism container (bg-white/70 backdrop-blur-2xl) holding the Room Title, high-level status, and active alerts.",
+      "layout": "Flex container, items aligned center, generous padding (p-8)."
+    },
+    "thermostat_controls": {
+      "style": "Neumorphic or clean flat cards. Use a large, thick slider or interactive dial (Shadcn Slider heavily customized: thick track, colored based on mode - Blue for Cool, Orange for Heat).",
+      "scalable_logic": "Map through available thermostats. If multiple, display in a grid (col-span-1 or col-span-2 depending on space).",
+      "sub_elements": "Mode toggles (Heat/Cool/Auto) using Shadcn ToggleGroup."
+    },
+    "air_quality_dashboard": {
+      "style": "Bento-style mini-grid within a card. Use visual gauges (Shadcn Chart/Progress) for AQI.",
+      "metrics": ["CO2", "TVOC", "PM2.5", "Light", "Barometric pressure"],
+      "layout": "A main AQI score on the left, and a 2-column grid of smaller metric readouts on the right."
+    },
+    "status_security_sensors": {
+      "style": "Compact status widgets. 1px border. Use colored icons to denote state (e.g., Red open window, Green closed window).",
+      "sensors": ["Window Status", "Water Leak", "Sound/Noise Level", "Occupancy"]
+    },
+    "system_panels": {
+      "style": "Use Shadcn Tabs to switch between 'Activity Logs' and 'Automations'. Clean list layout with subtle hover states (-translate-y-[1px] shadow-sm)."
+    }
+  },
+  "motion_and_interaction": {
+    "hover_states": "Cards lift slightly (-translate-y-1) and gain a softer, larger shadow. Interactive elements (buttons, toggles) darken background and ensure text contrast.",
+    "transitions": "transition-all duration-300 ease-out"
+  },
+  "icons": {
+    "library": "lucide-react",
+    "usage": "Use stroke-width 1.5 or 2 for a clean, modern look. Match icon color to status (e.g., LucideThermometer in red for heat, blue for cool)."
+  },
+  "images": [
+    {
+      "url": "https://images.pexels.com/photos/260689/pexels-photo-260689.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "category": "header_background",
+      "description": "Sleek, minimalist conference room with glass walls. Used as the background for the Room Detail Header."
+    }
+  ],
+  "accessibility": {
+    "contrast": "Ensure all text on colored backgrounds or glassmorphism meets APCA/WCAG standards. Use Text Shadow if text sits over the image without enough glass blur.",
+    "testing": "All interactive elements MUST include data-testid (e.g., data-testid='thermostat-slider', data-testid='mode-toggle-heat')."
+  },
+  "instructions_to_main_agent": [
+    "Build a single-page React app (JS) using Tailwind CSS and Shadcn UI.",
+    "Use mock data for all sensors, thermostats, logs, and automations.",
+    "Ensure the layout dynamically handles multiple thermostats and window sensors (use arrays in your mock data).",
+    "Implement the 'Control Room Grid' (MODE B) - dense but clean.",
+    "Do NOT use 'Inter' for headings. Use 'Outfit' for headings and 'Manrope' for body.",
+    "Use Glassmorphism (bg-white/70 backdrop-blur-2xl border-white/40) for the header card that floats over the background image.",
+    "Add 'data-testid' to every interactive element and data readout for testing."
+  ]
+}
