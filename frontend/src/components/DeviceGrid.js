@@ -16,21 +16,31 @@ export default function DeviceGrid({ room, onUpdateThermostat, logs, automations
   const noise = room.noise_sensor;
   const alerts = room.alerts?.filter(a => !a.acknowledged) || [];
 
-  // Dynamic thermostat grid cols
   const thermoGridCols = thermostats.length <= 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-2 sm:grid-cols-4';
   const aqGridCols = aqSensors.length <= 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2';
 
+  // Build left column (windows) and right column (water leak, noise, occupancy)
+  const leftSensors = windows;
+  const rightSensors = [
+    ...waterLeaks.map(wl => ({ type: 'water', data: wl })),
+    ...(noise ? [{ type: 'noise', data: noise }] : []),
+    ...occupancy.map(occ => ({ type: 'occupancy', data: occ })),
+  ];
+
+  // Interleave into 2-col grid rows
+  const maxRows = Math.max(leftSensors.length, rightSensors.length);
+
   return (
     <div className="space-y-4" data-testid="device-grid">
-      {/* ROW 1: Thermostats Group + Air Quality Group */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      {/* ROW 1: Thermostats + Air Quality — items-stretch for equal height */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
         {/* Thermostats Container */}
         {thermostats.length > 0 && (
-          <div className="lg:col-span-2 bg-white/50 rounded-2xl border border-black/[0.03] p-3" data-testid="thermostats-group">
+          <div className="lg:col-span-2 bg-white/50 rounded-2xl border border-black/[0.03] p-3 flex flex-col" data-testid="thermostats-group">
             <p className="text-[9px] uppercase tracking-[0.2em] text-[#8E8E93] font-bold mb-2 px-1" style={{ fontFamily: 'Manrope, sans-serif' }}>
               THERMOSTATS ({thermostats.length})
             </p>
-            <div className={`grid ${thermoGridCols} gap-3`}>
+            <div className={`grid ${thermoGridCols} gap-3 flex-1`}>
               {thermostats.map(t => (
                 <ThermostatTile key={t.id} thermostat={t} onUpdate={onUpdateThermostat} compact={thermostats.length > 2} />
               ))}
@@ -38,13 +48,13 @@ export default function DeviceGrid({ room, onUpdateThermostat, logs, automations
           </div>
         )}
 
-        {/* Air Quality Container */}
+        {/* Air Quality Container — stretches to match thermostat height */}
         {aqSensors.length > 0 && (
-          <div className="lg:col-span-1 bg-white/50 rounded-2xl border border-black/[0.03] p-3" data-testid="air-quality-group">
+          <div className="lg:col-span-1 bg-white/50 rounded-2xl border border-black/[0.03] p-3 flex flex-col" data-testid="air-quality-group">
             <p className="text-[9px] uppercase tracking-[0.2em] text-[#8E8E93] font-bold mb-2 px-1" style={{ fontFamily: 'Manrope, sans-serif' }}>
               AIR QUALITY ({aqSensors.length})
             </p>
-            <div className={`grid ${aqGridCols} gap-3`}>
+            <div className={`grid ${aqGridCols} gap-3 flex-1`}>
               {aqSensors.map(aq => (
                 <AirQualityTile key={aq.id} sensor={aq} compact={aqSensors.length > 1} />
               ))}
@@ -53,28 +63,17 @@ export default function DeviceGrid({ room, onUpdateThermostat, logs, automations
         )}
       </div>
 
-      {/* ROW 2: Windows | Water Leak+Noise+Occupancy | Alerts | Logs+Automations */}
+      {/* ROW 2: Combined Sensors | Alerts | Logs & Automations */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Windows Column */}
-        <div className="bg-white/50 rounded-2xl border border-black/[0.03] p-3" data-testid="windows-group">
+        {/* Combined Sensors — 2-col grid: windows left, others right */}
+        <div className="sm:col-span-2 bg-white/50 rounded-2xl border border-black/[0.03] p-3" data-testid="sensors-group">
           <p className="text-[9px] uppercase tracking-[0.2em] text-[#8E8E93] font-bold mb-2 px-1" style={{ fontFamily: 'Manrope, sans-serif' }}>
-            WINDOWS ({windows.length})
+            SENSORS ({windows.length + waterLeaks.length + occupancy.length + (noise ? 1 : 0)})
           </p>
-          <div className="space-y-2">
-            {windows.map(w => <WindowTile key={w.id} window={w} />)}
-            {windows.length === 0 && <p className="text-[10px] text-[#8E8E93] py-4 text-center">No windows</p>}
-          </div>
-        </div>
-
-        {/* Water Leak + Noise + Occupancy Column */}
-        <div className="bg-white/50 rounded-2xl border border-black/[0.03] p-3" data-testid="sensors-column">
-          <p className="text-[9px] uppercase tracking-[0.2em] text-[#8E8E93] font-bold mb-2 px-1" style={{ fontFamily: 'Manrope, sans-serif' }}>
-            SENSORS
-          </p>
-          <div className="space-y-2">
-            {waterLeaks.map(wl => <WaterLeakTile key={wl.id} sensor={wl} />)}
-            {noise && <NoiseTile sensor={noise} />}
-            {occupancy.map(occ => <OccupancyTile key={occ.id} sensor={occ} />)}
+          <div className="grid grid-cols-2 gap-2">
+            {Array.from({ length: maxRows }).map((_, i) => (
+              <SensorRow key={i} left={leftSensors[i]} right={rightSensors[i]} />
+            ))}
           </div>
         </div>
 
@@ -85,5 +84,23 @@ export default function DeviceGrid({ room, onUpdateThermostat, logs, automations
         <SystemPanels logs={logs} automations={automations} onToggleAutomation={onToggleAutomation} />
       </div>
     </div>
+  );
+}
+
+function SensorRow({ left, right }) {
+  return (
+    <>
+      <div>
+        {left ? <WindowTile window={left} /> : <div />}
+      </div>
+      <div>
+        {right ? (
+          right.type === 'water' ? <WaterLeakTile sensor={right.data} /> :
+          right.type === 'noise' ? <NoiseTile sensor={right.data} /> :
+          right.type === 'occupancy' ? <OccupancyTile sensor={right.data} /> :
+          null
+        ) : <div />}
+      </div>
+    </>
   );
 }
